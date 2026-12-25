@@ -1,6 +1,7 @@
 # fewer-pixels
 
 [![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-d97757)](https://code.claude.com/docs/en/plugins/install)
+[![CI](https://github.com/pyyupsk/fewer-pixels/actions/workflows/ci.yml/badge.svg)](https://github.com/pyyupsk/fewer-pixels/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/Node-%3E%3D20.11-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License](https://img.shields.io/github/license/pyyupsk/fewer-pixels)](https://github.com/pyyupsk/fewer-pixels/blob/main/LICENSE)
 
