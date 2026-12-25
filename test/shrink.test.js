@@ -8,21 +8,24 @@ import { fileURLToPath } from 'node:url';
 
 const HOOK = fileURLToPath(new URL('../hooks/shrink.js', import.meta.url));
 
-/** @param {number} width @param {number} height */
-function png(width, height) {
+const CODECS = { 'image/png': 'png', 'image/jpeg': 'mjpeg', 'image/webp': 'libwebp' };
+
+/** @typedef {keyof typeof CODECS} ImageType */
+
+/** @param {number} width @param {number} height @param {ImageType} type */
+function image(width, height, type) {
   const args = ['-v', 'error', '-f', 'lavfi', '-i', `testsrc=s=${width}x${height}`];
-  const out = ['-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'];
+  const out = ['-frames:v', '1', '-f', 'image2pipe', '-c:v', CODECS[type], '-'];
   return spawnSync('ffmpeg', [...args, ...out], { maxBuffer: 2 ** 26 }).stdout;
 }
 
-/** @param {number} width @param {number} height */
-function readResult(width, height) {
-  const bytes = png(width, height);
+/** @param {number} width @param {number} height @param {ImageType} [type] */
+function readResult(width, height, type = 'image/png', bytes = image(width, height, type)) {
   return {
     type: 'image',
     file: {
       base64: bytes.toString('base64'),
-      type: 'image/png',
+      type,
       originalSize: bytes.length,
       dimensions: {
         originalWidth: width,
@@ -47,26 +50,56 @@ function runHook(toolResponse, env = process.env, cwd = process.cwd()) {
 }
 
 /** @param {string} base64 */
-function size(base64) {
-  const bytes = Buffer.from(base64, 'base64');
-  return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+function probe(base64) {
+  const args = ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'csv=p=0'];
+  const input = Buffer.from(base64, 'base64');
+  return spawnSync('ffprobe', [...args, '-'], { input, encoding: 'utf8' }).stdout.trim();
 }
 
-for (const [width, height, expected] of /** @type {const} */ ([
-  [2000, 1500, [1280, 960]],
-  [900, 1800, [640, 1280]],
+for (const [
+  type,
+  width,
+  height,
+  shownWidth,
+  shownHeight,
+  codec,
+  shownType,
+] of /** @type {const} */ ([
+  ['image/png', 2000, 1500, 1280, 960, 'png', 'image/png'],
+  ['image/png', 900, 1800, 640, 1280, 'png', 'image/png'],
+  ['image/jpeg', 2000, 1500, 1280, 960, 'mjpeg', 'image/jpeg'],
+  ['image/webp', 2000, 1500, 1280, 960, 'png', 'image/png'],
 ])) {
-  test(`shrinks a ${width}x${height} PNG to a 1280 px long edge`, () => {
-    const { stdout } = runHook(readResult(width, height));
+  test(`shrinks a ${width}x${height} ${type} to a 1280 px long edge`, () => {
+    const { stdout } = runHook(readResult(width, height, type));
     const { updatedToolOutput, additionalContext } = JSON.parse(stdout).hookSpecificOutput;
-    const { base64, dimensions, originalSize } = updatedToolOutput.file;
-    assert.deepEqual(size(base64), expected);
-    assert.deepEqual([dimensions.displayWidth, dimensions.displayHeight], expected);
+    const { base64, dimensions, originalSize, type: outputType } = updatedToolOutput.file;
+    assert.equal(probe(base64), `${codec},${shownWidth},${shownHeight}`);
+    assert.equal(outputType, shownType);
+    assert.deepEqual(
+      [dimensions.displayWidth, dimensions.displayHeight],
+      [shownWidth, shownHeight],
+    );
     assert.deepEqual([dimensions.originalWidth, dimensions.originalHeight], [width, height]);
     assert.equal(originalSize, Buffer.from(base64, 'base64').length);
     assert.match(additionalContext, new RegExp(`${width}x${height}`));
   });
 }
+
+test('turns a sideways phone photo upright once', () => {
+  const jpeg = image(2000, 1500, 'image/jpeg');
+  // An Exif block with one entry: orientation 6, "turn 90 degrees clockwise to view".
+  const exif = Buffer.from(
+    'ffe1002245786966000049492a0008000000010012010300010000000600000000000000',
+    'hex',
+  );
+  const photo = Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)]);
+  const { stdout } = runHook(readResult(1500, 2000, 'image/jpeg', photo));
+  const { base64, dimensions } = JSON.parse(stdout).hookSpecificOutput.updatedToolOutput.file;
+  assert.equal(probe(base64), 'mjpeg,960,1280');
+  assert.deepEqual([dimensions.displayWidth, dimensions.displayHeight], [960, 1280]);
+  assert.equal(Buffer.from(base64, 'base64').includes('Exif'), false);
+});
 
 test('leaves a PNG of 1280 px alone', () => {
   const { status, stdout } = runHook(readResult(1280, 720));

@@ -4,11 +4,14 @@ import { readFileSync } from 'node:fs';
 
 const MAX_EDGE = 1280;
 
-/** @param {string} base64 */
-function shrink(base64) {
+/** @type {Record<string, string>} */
+const DECODERS = { 'image/png': 'png', 'image/jpeg': 'mjpeg', 'image/webp': 'webp' };
+
+/** @param {string} base64 @param {string} decoder @param {string[]} encoder */
+function shrink(base64, decoder, encoder) {
   const scale = `scale=${MAX_EDGE}:${MAX_EDGE}:force_original_aspect_ratio=decrease`;
-  const input = ['-f', 'image2pipe', '-c:v', 'png', '-i', '-'];
-  const args = ['-v', 'error', ...input, '-vf', scale, '-f', 'image2pipe', '-c:v', 'png', '-'];
+  const input = ['-f', 'image2pipe', '-c:v', decoder, '-i', '-'];
+  const args = ['-v', 'error', ...input, '-vf', scale, '-f', 'image2pipe', '-c:v', ...encoder, '-'];
   const options = {
     cwd: import.meta.dirname,
     input: Buffer.from(base64, 'base64'),
@@ -19,20 +22,33 @@ function shrink(base64) {
   return execFileSync('ffmpeg', args, options); // NOSONAR: cwd keeps a relative PATH entry out of the open project
 }
 
+/** @param {Buffer} png */
+function pngSize(png) {
+  // A PNG stores its width at byte 16 and its height at byte 20.
+  return { displayWidth: png.readUInt32BE(16), displayHeight: png.readUInt32BE(20) };
+}
+
+/** @param {Buffer} jpeg */
+function jpegSize(jpeg) {
+  // A JPEG is a list of blocks: 2 bytes of marker, 2 bytes of length. Block C0 holds the size.
+  let at = 2;
+  while (jpeg[at + 1] !== 0xc0) {
+    at += 2 + jpeg.readUInt16BE(at + 2);
+  }
+  return { displayWidth: jpeg.readUInt16BE(at + 7), displayHeight: jpeg.readUInt16BE(at + 5) };
+}
+
 try {
   const { tool_response: response } = JSON.parse(readFileSync(0, 'utf8'));
   const file = response?.file;
   const size = file?.dimensions;
+  const decoder = DECODERS[file?.type];
 
-  if (
-    file?.type === 'image/png' &&
-    size &&
-    Math.max(size.displayWidth, size.displayHeight) > MAX_EDGE
-  ) {
-    const png = shrink(file.base64);
-    // A PNG stores its width at byte 16 and its height at byte 20.
-    const displayWidth = png.readUInt32BE(16);
-    const displayHeight = png.readUInt32BE(20);
+  if (decoder && size && Math.max(size.displayWidth, size.displayHeight) > MAX_EDGE) {
+    // A photo saved as PNG is several times larger. WebP becomes PNG to keep transparency.
+    const isJpeg = file.type === 'image/jpeg';
+    const image = shrink(file.base64, decoder, isJpeg ? ['mjpeg', '-q:v', '2'] : ['png']);
+    const { displayWidth, displayHeight } = isJpeg ? jpegSize(image) : pngSize(image);
 
     const output = {
       hookSpecificOutput: {
@@ -41,8 +57,9 @@ try {
           ...response,
           file: {
             ...file,
-            base64: png.toString('base64'),
-            originalSize: png.length,
+            base64: image.toString('base64'),
+            type: isJpeg ? 'image/jpeg' : 'image/png',
+            originalSize: image.length,
             dimensions: { ...size, displayWidth, displayHeight },
           },
         },
