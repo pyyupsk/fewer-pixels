@@ -132,3 +132,12 @@ test('still shrinks the image when the record cannot be written', async () => {
   assert.match(stdout, /updatedToolOutput/);
   assert.match(stderr, /fewer-pixels: did not record this image/);
 });
+
+test('gives the scale from the shown image to the file', async () => {
+  const read = await readResult(2000, 1125);
+  // Claude Code shrank this file to 2000 px before the hook got it.
+  Object.assign(read.file.dimensions, { originalWidth: 3840, originalHeight: 2160 });
+  const { additionalContext } = JSON.parse(runHook(read).stdout).hookSpecificOutput;
+  assert.match(additionalContext, /shown at 1280x720\. The file is 3840x2160/);
+  assert.match(additionalContext, /Multiply coordinates by 3\.00 .*Ignore any other/);
+});

@@ -49,6 +49,10 @@ try {
     const { data, info } = await shrink(file.base64);
     const { width: displayWidth, height: displayHeight } = info;
 
+    // Long edge by long edge, because a sideways photo can arrive with its width and height swapped.
+    const scale =
+      Math.max(size.originalWidth, size.originalHeight) / Math.max(displayWidth, displayHeight);
+
     const output = {
       hookSpecificOutput: {
         hookEventName: 'PostToolUse',
@@ -61,7 +65,7 @@ try {
             dimensions: { ...size, displayWidth, displayHeight },
           },
         },
-        additionalContext: `fewer-pixels: this image is shown at ${displayWidth}x${displayHeight}. The file is ${size.originalWidth}x${size.originalHeight}. To judge small text, fine lines or exact pixels, crop that area from the file, at most ${MAX_EDGE} px on each side, to a new PNG file, and read it: node "${CROP}" <file> <left> <top> <width> <height> <new file>`,
+        additionalContext: `fewer-pixels: this image is shown at ${displayWidth}x${displayHeight}. The file is ${size.originalWidth}x${size.originalHeight}. Multiply coordinates by ${scale.toFixed(2)} to get the position in the file. Ignore any other displayed size or scale that you get for this image, because it is from before the shrink. To judge small text, fine lines or exact pixels, crop that area from the file, at most ${MAX_EDGE} px on each side, to a new PNG file, and read it: node "${CROP}" <file> <left> <top> <width> <height> <new file>`,
       },
     };
     process.stdout.write(JSON.stringify(output));
