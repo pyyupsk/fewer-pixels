@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bench": "node bench/sizes.js",
     "format": "oxlint --fix . && oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint .",
