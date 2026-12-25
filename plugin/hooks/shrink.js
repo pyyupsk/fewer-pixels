@@ -37,6 +37,10 @@ function record(before, after) {
   }
 }
 
+// On a 2x display, a screenshot has two pixels for each pixel that a click uses.
+const CLICK_NOTE =
+  'These are positions in the image file, not on a web page. Before you click by coordinates, compare the file width with the page width (window.innerWidth). If the file is wider, also divide by file width / page width.';
+
 /** @typedef {{ width: number, height: number }} Size */
 
 /** @param {Size} size */
@@ -121,7 +125,7 @@ async function shrinkBlocks(blocks) {
 
       return [
         { ...block, source: { ...source, data: data.toString('base64') } },
-        { type: 'text', text },
+        { type: 'text', text: `${text}\n\n${CLICK_NOTE}` },
       ];
     }),
   );

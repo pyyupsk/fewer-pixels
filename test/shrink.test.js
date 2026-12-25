@@ -156,6 +156,7 @@ test('gives the scale from the shown image to the file', async () => {
   const { additionalContext } = JSON.parse(runHook(read).stdout).hookSpecificOutput;
   assert.match(additionalContext, /shown at 1280x720\. The file is 3840x2160/);
   assert.match(additionalContext, /Multiply coordinates by 3\.00 .*Ignore any other/);
+  assert.doesNotMatch(additionalContext, /page width/); // only screenshots need it
 });
 
 /** @param {number} width @param {number} height @param {ImageType} [type] */
@@ -190,6 +191,7 @@ test('shrinks only the large images in an MCP result', async () => {
   const jpeg = await probe(output[5].source.data);
   assert.deepEqual([jpeg.format, jpeg.width, jpeg.height], ['jpeg', 1280, 720]);
   assert.match(output[6].text, /The file is 1920x1080.* by 1\.50 /);
+  assert.match(output[6].text, /divide by file width \/ page width/);
 
   const lines = readFileSync(join(data, 'images.jsonl'), 'utf8').trim().split('\n');
   assert.equal(lines.length, 2);
