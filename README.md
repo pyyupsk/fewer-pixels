@@ -70,7 +70,7 @@ The images are clean and generated, and the prompt names the kinds of defect. Th
 
 - Only images that Claude opens with the Read tool. Images that you paste into the chat or that an MCP server returns stay as they are
 - No GIF
-- Tested on Linux. macOS and Windows are not tested yet
+- CI runs the tests on Linux, macOS and Windows. Inside Claude Code itself, we have tried it only on Linux
 
 ## Development
 
