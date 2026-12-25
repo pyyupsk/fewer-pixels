@@ -96,6 +96,22 @@ test('leaves a PNG of 1280 px alone', async () => {
   assert.deepEqual([status, stdout], [0, '']);
 });
 
+for (const [width, height] of /** @type {const} */ ([
+  [299, 2000],
+  [2000, 299],
+])) {
+  test(`leaves a ${width}x${height} image alone, too narrow to read when shrunk`, async () => {
+    assert.equal(runHook(await readResult(width, height)).stdout, '');
+    assert.equal(runHook([await block(width, height)]).stdout, '');
+  });
+}
+
+test('shrinks an image to a short edge of 192 px', async () => {
+  const { stdout } = runHook(await readResult(300, 2000));
+  const { dimensions } = JSON.parse(stdout).hookSpecificOutput.updatedToolOutput.file;
+  assert.deepEqual([dimensions.displayWidth, dimensions.displayHeight], [192, 1280]);
+});
+
 test('leaves a text file alone', () => {
   const { status, stdout } = runHook({ type: 'text', file: { content: 'hello' } });
   assert.deepEqual([status, stdout], [0, '']);

@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_EDGE = 1280;
+const MIN_SHORT_EDGE = 192; // in our test, Claude misread small text below this
 
 const TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const CROP = join(import.meta.dirname, '..', 'scripts', 'crop.js');
@@ -39,8 +40,10 @@ function record(before, after) {
 /** @typedef {{ width: number, height: number }} Size */
 
 /** @param {Size} size */
-function isLarge({ width, height }) {
-  return Math.max(width, height) > MAX_EDGE;
+function canShrink({ width, height }) {
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  return long > MAX_EDGE && (short * MAX_EDGE) / long >= MIN_SHORT_EDGE;
 }
 
 /** @param {Size} shown @param {Size} original @param {boolean} hasFile */
@@ -64,7 +67,7 @@ async function shrinkRead(response) {
   }
 
   const before = { width: size.displayWidth, height: size.displayHeight };
-  if (!isLarge(before)) {
+  if (!canShrink(before)) {
     return;
   }
 
@@ -102,7 +105,7 @@ async function shrinkBlocks(blocks) {
 
       const { default: sharp } = await import('sharp');
       const { autoOrient: before } = await sharp(Buffer.from(source.data, 'base64')).metadata();
-      if (!isLarge(before)) {
+      if (!canShrink(before)) {
         return [block];
       }
 

@@ -72,12 +72,15 @@ Not in our test. We drew pages of cards with six planted defects in each image, 
 
 There were no false alarms. Below 1280 px Claude did miss some: on the page with 80 cards, it found 32 of 36 at 896 px and 14 of 36 at 448 px.
 
+Long, narrow images are different. We asked Claude to copy 5-digit numbers from tall phone pages with 12 px and 14 px text. When the shrunk image was 192 px wide or more, Opus and Haiku read every number. At 170 px and below they made mistakes, and at 125 px Opus read 143 of 178. The plugin leaves such images at full size.
+
 The images are clean and generated, and the prompt names the kinds of defect. The test does not measure how well Claude judges photos or visual style.
 
 ## Limits
 
 - Images that you paste into the chat stay as they are, because Claude Code does not let a plugin replace them. To shrink one, save it and give Claude the file path
 - The hook also starts after each MCP call that returns no image, which adds a short Node.js start to that call
+- Long, narrow images stay as they are when the short edge would go below 192 px, such as a full-page phone screenshot of 195x2000
 - No GIF
 - CI runs the tests on Linux, macOS and Windows. Inside Claude Code itself, we have tried it only on Linux
 
