@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "fewer-pixels",
+  "description": "Shrinks large images before Claude sees them, so each one uses fewer tokens",
+  "owner": { "name": "pyyupsk", "url": "https://github.com/pyyupsk" },
+  "plugins": [{ "name": "fewer-pixels", "source": "./plugin" }]
+}

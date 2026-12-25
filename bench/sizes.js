@@ -11,7 +11,7 @@ const IMAGES_PER_LAYOUT = 3;
 const RUNS = 2;
 const PARALLEL = 6;
 const MODEL = process.argv[2] ?? 'opus';
-const PLUGIN = join(import.meta.dirname, '..');
+const PLUGIN = join(import.meta.dirname, '..', 'plugin');
 const LAYOUTS = {
   'page, 12 cards': [4, 3],
   'sheet, 30 cards': [6, 5],

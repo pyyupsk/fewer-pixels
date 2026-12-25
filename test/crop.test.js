@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import sharp from 'sharp';
 
-const CROP = fileURLToPath(new URL('../scripts/crop.js', import.meta.url));
+const CROP = fileURLToPath(new URL('../plugin/scripts/crop.js', import.meta.url));
 const DIR = mkdtempSync(join(tmpdir(), 'fewer-pixels-'));
 const PHOTO = join(DIR, 'photo.png');
 after(() => rmSync(DIR, { recursive: true }));

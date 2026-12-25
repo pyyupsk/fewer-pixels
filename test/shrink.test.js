@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import sharp from 'sharp';
 
-const HOOK = fileURLToPath(new URL('../hooks/shrink.js', import.meta.url));
+const HOOK = fileURLToPath(new URL('../plugin/hooks/shrink.js', import.meta.url));
 
 /** @typedef {'image/png' | 'image/jpeg' | 'image/webp'} ImageType */
 

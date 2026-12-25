@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SAVED = fileURLToPath(new URL('../skills/saved/saved.js', import.meta.url));
+const SAVED = fileURLToPath(new URL('../plugin/skills/saved/saved.js', import.meta.url));
 
 /** @param {string} [log] */
 function report(log) {
