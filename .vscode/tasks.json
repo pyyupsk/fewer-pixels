@@ -4,7 +4,7 @@
     {
       "label": "test",
       "type": "shell",
-      "command": "bun run test",
+      "command": "npm run test",
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
     },
@@ -12,7 +12,7 @@
       "label": "check",
       "detail": "Types, lint and format",
       "type": "shell",
-      "command": "bun run typecheck && bun run lint && bun run format:check",
+      "command": "npm run typecheck && npm run lint && npm run format:check",
       "problemMatcher": []
     }
   ]

@@ -1,42 +1,21 @@
 // Runs after Claude reads a file, so Claude Code has already applied the user's read permissions.
-import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_EDGE = 1280;
 
-/** @type {Record<string, string>} */
-const DECODERS = { 'image/png': 'png', 'image/jpeg': 'mjpeg', 'image/webp': 'webp' };
+const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const CROP = join(import.meta.dirname, '..', 'scripts', 'crop.js');
 
-/** @param {string} base64 @param {string} decoder @param {string[]} encoder */
-function shrink(base64, decoder, encoder) {
-  const scale = `scale=${MAX_EDGE}:${MAX_EDGE}:force_original_aspect_ratio=decrease`;
-  const input = ['-f', 'image2pipe', '-c:v', decoder, '-i', '-'];
-  const args = ['-v', 'error', ...input, '-vf', scale, '-f', 'image2pipe', '-c:v', ...encoder, '-'];
-  const options = {
-    cwd: import.meta.dirname,
-    input: Buffer.from(base64, 'base64'),
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 10_000,
-  };
-
-  return execFileSync('ffmpeg', args, options); // NOSONAR: cwd keeps a relative PATH entry out of the open project
-}
-
-/** @param {Buffer} png */
-function pngSize(png) {
-  // A PNG stores its width at byte 16 and its height at byte 20.
-  return { displayWidth: png.readUInt32BE(16), displayHeight: png.readUInt32BE(20) };
-}
-
-/** @param {Buffer} jpeg */
-function jpegSize(jpeg) {
-  // A JPEG is a list of blocks: 2 bytes of marker, 2 bytes of length. Block C0 holds the size.
-  let at = 2;
-  while (jpeg[at + 1] !== 0xc0) {
-    at += 2 + jpeg.readUInt16BE(at + 2);
-  }
-  return { displayWidth: jpeg.readUInt16BE(at + 7), displayHeight: jpeg.readUInt16BE(at + 5) };
+/** @param {string} base64 */
+async function shrink(base64) {
+  const { default: sharp } = await import('sharp'); // loaded here, so other reads stay fast
+  return sharp(Buffer.from(base64, 'base64'))
+    .autoOrient()
+    .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: 'inside' })
+    .jpeg({ quality: 90, force: false })
+    .webp({ quality: 90, force: false })
+    .toBuffer({ resolveWithObject: true });
 }
 
 /** @param {number} width @param {number} height */
@@ -61,13 +40,14 @@ try {
   const { tool_response: response } = JSON.parse(readFileSync(0, 'utf8'));
   const file = response?.file;
   const size = file?.dimensions;
-  const decoder = DECODERS[file?.type];
 
-  if (decoder && size && Math.max(size.displayWidth, size.displayHeight) > MAX_EDGE) {
-    // A photo saved as PNG is several times larger. WebP becomes PNG to keep transparency.
-    const isJpeg = file.type === 'image/jpeg';
-    const image = shrink(file.base64, decoder, isJpeg ? ['mjpeg', '-q:v', '2'] : ['png']);
-    const { displayWidth, displayHeight } = isJpeg ? jpegSize(image) : pngSize(image);
+  if (
+    TYPES.includes(file?.type) &&
+    size &&
+    Math.max(size.displayWidth, size.displayHeight) > MAX_EDGE
+  ) {
+    const { data, info } = await shrink(file.base64);
+    const { width: displayWidth, height: displayHeight } = info;
 
     const output = {
       hookSpecificOutput: {
@@ -76,13 +56,12 @@ try {
           ...response,
           file: {
             ...file,
-            base64: image.toString('base64'),
-            type: isJpeg ? 'image/jpeg' : 'image/png',
-            originalSize: image.length,
+            base64: data.toString('base64'),
+            originalSize: data.length,
             dimensions: { ...size, displayWidth, displayHeight },
           },
         },
-        additionalContext: `fewer-pixels: this image is shown at ${displayWidth}x${displayHeight}. The file is ${size.originalWidth}x${size.originalHeight}. To judge small text, fine lines or exact pixels, crop that area from the file with ffmpeg, keep the crop at most ${MAX_EDGE} px on each side, and read the crop.`,
+        additionalContext: `fewer-pixels: this image is shown at ${displayWidth}x${displayHeight}. The file is ${size.originalWidth}x${size.originalHeight}. To judge small text, fine lines or exact pixels, crop that area from the file, at most ${MAX_EDGE} px on each side, to a new PNG file, and read it: node "${CROP}" <file> <left> <top> <width> <height> <new file>`,
       },
     };
     process.stdout.write(JSON.stringify(output));

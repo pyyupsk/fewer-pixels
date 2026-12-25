@@ -11,6 +11,9 @@
     "test": "node --test",
     "typecheck": "tsc"
   },
+  "dependencies": {
+    "sharp": "0.35.6"
+  },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "oxfmt": "^0.84.0",
