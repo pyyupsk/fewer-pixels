@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "fewer-pixels",
   "description": "Shrinks large images before Claude sees them, so each one uses fewer tokens.",
-  "version": "0.0.0",
   "author": { "name": "pyyupsk", "url": "https://github.com/pyyupsk" },
   "homepage": "https://github.com/pyyupsk/fewer-pixels",
   "license": "MIT"

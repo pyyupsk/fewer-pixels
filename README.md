@@ -29,6 +29,13 @@ claude plugin install fewer-pixels@fewer-pixels
 
 Then start a new Claude Code session. The install also downloads [sharp](https://sharp.pixelplumbing.com), the library that resizes the images, about 20 MB in total.
 
+To update it:
+
+```sh
+claude plugin marketplace update fewer-pixels
+claude plugin update fewer-pixels@fewer-pixels
+```
+
 To remove it:
 
 ```sh
