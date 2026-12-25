@@ -21,7 +21,7 @@ A Claude Code plugin that shrinks large images before Claude sees them, so each 
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 20.11 or later, with npm. Claude Code does not include it.
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 20.11 or later, with npm. Claude Code does not include them. You do not need a GitHub account.
 
 ```sh
 claude plugin marketplace add pyyupsk/fewer-pixels
