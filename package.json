@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "fewer-pixels",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "oxlint --fix . && oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint .",
+    "test": "node --test",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2"
+  }
+}

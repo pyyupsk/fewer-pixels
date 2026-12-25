@@ -1,0 +1,19 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "test",
+      "type": "shell",
+      "command": "bun run test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "check",
+      "detail": "Types, lint and format",
+      "type": "shell",
+      "command": "bun run typecheck && bun run lint && bun run format:check",
+      "problemMatcher": []
+    }
+  ]
+}
