@@ -141,3 +141,54 @@ test('gives the scale from the shown image to the file', async () => {
   assert.match(additionalContext, /shown at 1280x720\. The file is 3840x2160/);
   assert.match(additionalContext, /Multiply coordinates by 3\.00 .*Ignore any other/);
 });
+
+/** @param {number} width @param {number} height @param {ImageType} [type] */
+async function block(width, height, type = 'image/png') {
+  const data = (await image(width, height, type).toBuffer()).toString('base64');
+  return { type: 'image', source: { type: 'base64', media_type: type, data } };
+}
+
+test('shrinks only the large images in an MCP result', async () => {
+  const data = mkdtempSync(join(DATA, 'mcp-'));
+  const text = { type: 'text', text: 'Took 3 screenshots.' };
+  const small = await block(800, 600);
+  // Claude Code shrank the first image to 2000 px before the hook got it.
+  const first = {
+    type: 'text',
+    text: '[Image: source: /tmp/a.png, original 3000x1500, displayed at 2000x1000. Multiply coordinates by 1.50 to map to original image.]',
+  };
+  const last = { type: 'text', text: '[Image: source: /tmp/b.jpg]' };
+  const { stdout } = runHook(
+    [text, await block(2000, 1000), first, small, await block(1920, 1080, 'image/jpeg'), last],
+    data,
+  );
+  const output = JSON.parse(stdout).hookSpecificOutput.updatedToolOutput;
+
+  assert.equal(output.length, 8);
+  assert.deepEqual([output[0], output[3], output[4], output[7]], [text, first, small, last]);
+
+  const png = await probe(output[1].source.data);
+  assert.deepEqual([png.format, png.width, png.height], ['png', 1280, 640]);
+  assert.match(output[2].text, /shown at 1280x640\. The file is 3000x1500.* by 2\.34 .*crop\.js/);
+
+  const jpeg = await probe(output[5].source.data);
+  assert.deepEqual([jpeg.format, jpeg.width, jpeg.height], ['jpeg', 1280, 720]);
+  assert.match(output[6].text, /The file is 1920x1080.* by 1\.50 /);
+
+  const lines = readFileSync(join(data, 'images.jsonl'), 'utf8').trim().split('\n');
+  assert.equal(lines.length, 2);
+});
+
+test('does not offer a crop when an MCP image has no saved file', async () => {
+  const { stdout } = runHook([await block(1920, 1080)]);
+  const [, note] = JSON.parse(stdout).hookSpecificOutput.updatedToolOutput;
+  assert.match(note.text, /The original is 1920x1080/);
+  assert.doesNotMatch(note.text, /crop/);
+});
+
+test('leaves an MCP result without a large image alone', async () => {
+  for (const result of ['done', [{ type: 'text', text: 'done' }], [await block(1280, 720)]]) {
+    const { status, stdout } = runHook(result);
+    assert.deepEqual([status, stdout], [0, '']);
+  }
+});

@@ -12,6 +12,7 @@ A Claude Code plugin that shrinks large images before Claude sees them, so each 
 ## Features
 
 - 🪙 58% fewer tokens for a 2000x1200 image, with the same defects found in our test
+- 📸 Works on image files that Claude reads and on screenshots from MCP servers
 - 🖼️ PNG, JPEG and WebP, with transparency kept and phone photos turned upright
 - 🔍 Claude can still cut out a small area at full size when it needs detail
 - 🔒 Your files never change, and the token record stays on your computer
@@ -75,7 +76,8 @@ The images are clean and generated, and the prompt names the kinds of defect. Th
 
 ## Limits
 
-- Only images that Claude opens with the Read tool. Images that you paste into the chat or that an MCP server returns stay as they are
+- Images that you paste into the chat stay as they are, because Claude Code does not let a plugin replace them. To shrink one, save it and give Claude the file path
+- The hook also starts after each MCP call that returns no image, which adds a short Node.js start to that call
 - No GIF
 - CI runs the tests on Linux, macOS and Windows. Inside Claude Code itself, we have tried it only on Linux
 

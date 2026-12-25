@@ -2,7 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Read",
+        "matcher": "^(Read|mcp__.*)$",
         "hooks": [
           {
             "type": "command",
