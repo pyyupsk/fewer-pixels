@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const HOOK = fileURLToPath(new URL('../hooks/shrink.js', import.meta.url));
@@ -37,10 +37,13 @@ function readResult(width, height, type = 'image/png', bytes = image(width, heig
   };
 }
 
-/** @param {unknown} toolResponse @param {NodeJS.ProcessEnv} [env] @param {string} [cwd] */
-function runHook(toolResponse, env = process.env, cwd = process.cwd()) {
+const DATA = mkdtempSync(join(tmpdir(), 'fewer-pixels-'));
+after(() => rmSync(DATA, { recursive: true }));
+
+/** @param {unknown} toolResponse @param {NodeJS.ProcessEnv} [env] @param {string} [cwd] @param {string} [data] */
+function runHook(toolResponse, env = process.env, cwd = process.cwd(), data = DATA) {
   const input = JSON.stringify({ tool_name: 'Read', tool_response: toolResponse });
-  return spawnSync(process.execPath, [HOOK], {
+  return spawnSync(process.execPath, [HOOK, data], {
     input,
     env,
     cwd,
@@ -130,4 +133,28 @@ test('does not run an ffmpeg that sits in the open project', () => {
   } finally {
     rmSync(project, { recursive: true });
   }
+});
+
+test('records the image tokens before and after', () => {
+  const data = mkdtempSync(join(DATA, 'log-'));
+  runHook(readResult(2000, 1200), process.env, DATA, data);
+  runHook(readResult(1280, 720), process.env, DATA, data);
+  runHook(readResult(1900, 1400, 'image/jpeg'), process.env, DATA, data);
+  const lines = readFileSync(join(data, 'images.jsonl'), 'utf8').trim().split('\n');
+  const day = new Date().toLocaleDateString('en-CA');
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line)),
+    [
+      { day, before: 3096, after: 1288 },
+      { day, before: 3400, after: 1564 },
+    ],
+  );
+});
+
+test('still shrinks the image when the record cannot be written', () => {
+  const missing = join(DATA, 'missing');
+  const { status, stdout, stderr } = runHook(readResult(2000, 1500), process.env, DATA, missing);
+  assert.equal(status, 0);
+  assert.match(stdout, /updatedToolOutput/);
+  assert.match(stderr, /fewer-pixels: did not record this image/);
 });

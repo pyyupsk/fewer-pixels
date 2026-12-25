@@ -1,6 +1,7 @@
 // Runs after Claude reads a file, so Claude Code has already applied the user's read permissions.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const MAX_EDGE = 1280;
 
@@ -38,6 +39,24 @@ function jpegSize(jpeg) {
   return { displayWidth: jpeg.readUInt16BE(at + 7), displayHeight: jpeg.readUInt16BE(at + 5) };
 }
 
+/** @param {number} width @param {number} height */
+function tokens(width, height) {
+  // Claude counts one token for each 28x28 px patch.
+  return Math.ceil(width / 28) * Math.ceil(height / 28);
+}
+
+/** @param {number} before @param {number} after */
+function record(before, after) {
+  const day = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
+
+  try {
+    const line = JSON.stringify({ day, before, after });
+    appendFileSync(join(process.argv[2], 'images.jsonl'), `${line}\n`);
+  } catch (error) {
+    process.stderr.write(`fewer-pixels: did not record this image. ${error}\n`);
+  }
+}
+
 try {
   const { tool_response: response } = JSON.parse(readFileSync(0, 'utf8'));
   const file = response?.file;
@@ -67,6 +86,7 @@ try {
       },
     };
     process.stdout.write(JSON.stringify(output));
+    record(tokens(size.displayWidth, size.displayHeight), tokens(displayWidth, displayHeight));
   }
 } catch (error) {
   const reason = error instanceof Error ? error.message : String(error);
